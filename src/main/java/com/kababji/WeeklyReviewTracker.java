@@ -102,8 +102,10 @@ public final class WeeklyReviewTracker {
 
     /**
      * Appends new reviews to history.csv (creating the file if needed).
-     * Columns: review_id, rating, date, iso_date, iso_date_of_last_edit, user_name, user_link,
-     * contributor_id, thumbnail, local_guide, reviews_count, photos_count, source, link, images
+     * Columns: review_id, rating, date, iso_date, iso_date_of_last_edit,
+     *          user_name, user_link, contributor_id, local_guide,
+     *          reviews_count, photos_count, source, link,
+     *          review_text, response_snippet, response_iso_date
      */
     private static void appendToHistoryCSV(List<JsonNode> newReviews) {
         if (newReviews == null || newReviews.isEmpty()) {
@@ -124,9 +126,9 @@ public final class WeeklyReviewTracker {
             if (!exists) {
                 pw.println(String.join(",",
                         "review_id", "rating", "date", "iso_date", "iso_date_of_last_edit",
-                        "user_name", "user_link", "contributor_id", "thumbnail",
+                        "user_name", "user_link", "contributor_id",
                         "local_guide", "reviews_count", "photos_count",
-                        "source", "link", "images"
+                        "source", "link", "review_text", "response_snippet", "response_iso_date"
                 ));
             }
 
@@ -143,31 +145,45 @@ public final class WeeklyReviewTracker {
                 String userName = safe(user, "name");
                 String userLink = safe(user, "link");
                 String contributorId = safe(user, "contributor_id");
-                String thumb = safe(user, "thumbnail");
                 String localGuide = String.valueOf(user.path("local_guide").asBoolean(false));
                 String userReviews = safe(user, "reviews");
                 String userPhotos = safe(user, "photos");
 
-                // flatten image URLs
-                List<String> imgList = new ArrayList<>();
-                if (r.path("images").isArray()) {
-                    for (JsonNode img : r.path("images")) {
-                        imgList.add(img.asText());
-                    }
+                // ✅ Extract written review (snippet or extracted_snippet)
+                String reviewText = "";
+                if (r.has("extracted_snippet") && r.path("extracted_snippet").has("original")) {
+                    reviewText = safe(r.path("extracted_snippet"), "original");
+                } else {
+                    reviewText = safe(r, "snippet");
                 }
-                String images = String.join(" | ", imgList);
+
+                // ✅ Extract response details
+                JsonNode responseNode = r.path("response");
+                String responseSnippet = "";
+                String responseIsoDate = "";
+                if (responseNode != null && !responseNode.isMissingNode()) {
+                    if (responseNode.has("extracted_snippet")) {
+                        responseSnippet = safe(responseNode.path("extracted_snippet"), "original");
+                    } else {
+                        responseSnippet = safe(responseNode, "snippet");
+                    }
+                    responseIsoDate = safe(responseNode, "iso_date");
+                }
 
                 String[] fields = {
                         reviewId, rating, date, isoDate, isoEdit,
-                        userName, userLink, contributorId, thumb,
+                        userName, userLink, contributorId,
                         localGuide, userReviews, userPhotos,
-                        source, link, images
+                        source, link, reviewText, responseSnippet, responseIsoDate
                 };
 
-                // Escape quotes and commas
+                // Escape commas, quotes, and line breaks
                 for (int i = 0; i < fields.length; i++) {
-                    fields[i] = "\"" + fields[i].replace("\"", "\"\"") + "\"";
+                    fields[i] = "\"" + fields[i].replace("\"", "\"\"")
+                            .replaceAll("[\\r\\n]+", " ")
+                            .trim() + "\"";
                 }
+
                 pw.println(String.join(",", fields));
             }
 
