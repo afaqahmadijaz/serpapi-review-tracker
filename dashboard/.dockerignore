@@ -1,0 +1,6 @@
+__pycache__/
+.streamlit/
+.git/
+*.log
+*.csv
+*.json
