@@ -34,7 +34,7 @@ import java.util.*;
  * Environment variables:
  *   SERPAPI_API_KEY   (required)
  *   SERPAPI_PLACE_ID  (required)
- *   TARGET_AVG        (optional, default 4.50)
+ *   TARGET_AVG        (optional, default 4.60)
  *   PROJECTION_STAR   (optional, default 5)
  *   QUERY             (optional, default empty)
  */
@@ -59,7 +59,7 @@ public final class WeeklyReviewTracker {
     public static void main(String[] args) throws Exception {
         final String apiKey   = mustEnv("SERPAPI_API_KEY");
         final String placeId  = mustEnv("SERPAPI_PLACE_ID");
-        final double target   = parseDouble(System.getenv("TARGET_AVG"), 4.50);
+        final double target   = parseDouble(System.getenv("TARGET_AVG"), 4.60);
         final int projStar    = (int) parseDouble(System.getenv("PROJECTION_STAR"), 5);
         final String query    = Optional.ofNullable(System.getenv("QUERY")).orElse("").trim();
 
