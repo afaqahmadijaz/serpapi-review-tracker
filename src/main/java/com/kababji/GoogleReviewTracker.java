@@ -38,7 +38,7 @@ import java.util.*;
  *   PROJECTION_STAR   (optional, default 5)
  *   QUERY             (optional, default empty)
  */
-public final class WeeklyReviewTracker {
+public final class GoogleReviewTracker {
 
     private static final String SERPAPI_ENDPOINT = "https://serpapi.com/search?engine=google_maps_reviews";
     private static final String CACHE_PATH = "reviews_cache.json";
@@ -54,7 +54,7 @@ public final class WeeklyReviewTracker {
     private static final ObjectMapper M = new ObjectMapper();
     private static final HttpClient HTTP = HttpClient.newHttpClient();
 
-    private WeeklyReviewTracker() {}
+    private GoogleReviewTracker() {}
 
     public static void main(String[] args) throws Exception {
         final String apiKey   = mustEnv("SERPAPI_API_KEY");
