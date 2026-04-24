@@ -4,8 +4,8 @@ out/
 !**/src/test/**/out/
 .kotlin
 
-summaries
-history
+/history/
+/summaries/
 
 ### Eclipse ###
 .apt_generated
