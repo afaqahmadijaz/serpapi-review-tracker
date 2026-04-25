@@ -20,82 +20,103 @@ import java.util.*;
 
 /**
  * Google Maps Reviews tracker (SerpApi)
- *
+ * <p>
  * Features:
- *  - Pulls reviews newest-first (sort_by=newestFirst)
- *  - Optional text query filter (QUERY env var)
- *  - Reads official average from place_info.rating and total count from place_info.reviews
- *  - Caches ALL reviews locally (review_id-based) in reviews_cache.json
- *  - Incremental: on subsequent runs, fetches only newest pages and stops at first known review_id
- *  - Deduplicates by review_id
- *  - Computes 1★–5★ distribution from the full cache
- *  - Projects how many additional R★ reviews are needed to reach target T
- *
+ * - Pulls reviews newest-first (sort_by=newestFirst)
+ * - Optional text query filter (QUERY env var)
+ * - Reads official average from place_info.rating and total count from place_info.reviews
+ * - Caches ALL reviews locally (review_id-based) in reviews_cache.json
+ * - Incremental: on subsequent runs, fetches only newest pages and stops at first known review_id
+ * - Deduplicates by review_id
+ * - Computes 1★–5★ distribution from the full cache
+ * - Projects how many additional R★ reviews are needed to reach target T
+ * <p>
  * Environment variables:
- *   SERPAPI_API_KEY   (required)
- *   SERPAPI_PLACE_ID  (required)
- *   TARGET_AVG        (optional, default 4.60)
- *   PROJECTION_STAR   (optional, default 5)
- *   QUERY             (optional, default empty)
+ * SERPAPI_API_KEY   (required)
+ * SERPAPI_PLACE_ID  (required)
+ * TARGET_AVG        (optional, default 4.60)
+ * PROJECTION_STAR   (optional, default 5)
+ * QUERY             (optional, default empty)
  */
 public final class GoogleReviewTracker {
 
     private static final String SERPAPI_ENDPOINT = "https://serpapi.com/search?engine=google_maps_reviews";
-    private static final String CACHE_PATH = "reviews_cache.json";
+    private static final String CACHE_PATH = "google_reviews_cache.json";
     private static final String SUMMARY_PREFIX = "summary_";
     private static final int PAGE_SIZE = 20;        // allowed after first page
     private static final long PAGE_DELAY_MS = 1500; // polite delay between page calls
     private static final int MAX_PAGES_PER_RUN = 250; // hard safety cap
     private static final String HISTORY_DIR = "history";
     private static final String SUMMARY_DIR = "summaries";
-    private static final String HISTORY_CSV = HISTORY_DIR + "/history.csv";
+    private static final String HISTORY_CSV = HISTORY_DIR + "/google_reviews.csv";
 
 
     private static final ObjectMapper M = new ObjectMapper();
     private static final HttpClient HTTP = HttpClient.newHttpClient();
 
-    private GoogleReviewTracker() {}
+    private GoogleReviewTracker() {
+    }
 
     public static void main(String[] args) throws Exception {
-        final String apiKey   = mustEnv("SERPAPI_API_KEY");
-        final String placeId  = mustEnv("SERPAPI_PLACE_ID");
-        final double target   = parseDouble(System.getenv("TARGET_AVG"), 4.60);
-        final int projStar    = (int) parseDouble(System.getenv("PROJECTION_STAR"), 5);
-        final String query    = Optional.ofNullable(System.getenv("QUERY")).orElse("").trim();
 
-        // Load cache (if present)
+        final String apiKey = mustEnv("SERPAPI_API_KEY");
+        final String placeId = mustEnv("SERPAPI_PLACE_ID");
+        final double target = parseDouble(System.getenv("TARGET_AVG"), 4.60);
+        final int projStar = (int) parseDouble(System.getenv("PROJECTION_STAR"), 5);
+        final String query = Optional.ofNullable(System.getenv("QUERY")).orElse("").trim();
+        final boolean forceFullBackfill = Boolean.parseBoolean(
+                Optional.ofNullable(System.getenv("FORCE_FULL_BACKFILL")).orElse("false")
+        );
+
         Cache cache = readCache();
 
-        // Fetch newest-first; stop when we hit a known review_id (incremental)
         FetchResult fr;
-        if (cache.knownIds.isEmpty()) {
-            System.out.println("🔰 No cache found. Doing FULL BACKFILL of all pages...");
+
+        if (forceFullBackfill) {
+            System.out.println("FORCE_FULL_BACKFILL=true. Rebuilding Google review cache from scratch.");
+            cache = new Cache(M.createArrayNode(), new HashSet<>(), null);
+            File csvFile = new File(HISTORY_CSV);
+
+            if (csvFile.exists()) {
+                boolean deleted = csvFile.delete();
+                System.out.println("Deleted old Google CSV: " + deleted);
+            }
+            fr = fetchFullBackfillAllPages(apiKey, placeId, query);
+        } else if (cache.knownIds.isEmpty()) {
+            System.out.println("No Google cache found. Doing full backfill of all pages...");
             fr = fetchFullBackfillAllPages(apiKey, placeId, query);
         } else {
-            System.out.println("✅ Cache exists. Doing incremental fetch...");
+            System.out.println("Google cache exists. Doing incremental fetch...");
             fr = fetchIncrementalNewestFirst(apiKey, placeId, query, cache.knownIds);
         }
 
-        // Merge newly fetched reviews into cache
         cache.merge(fr);
-
-        // Append newly fetched reviews to history.csv (if any)
         appendToHistoryCSV(fr.newReviews);
-
-        // Compute distribution and totals from FULL cache (what we control)
         Stats stats = computeStats(cache.reviews);
-
-        // Read official average & totals from place_info (what Google shows publicly)
         PlaceInfo official = fr.placeInfo != null ? fr.placeInfo : cache.placeInfo;
 
-        // Save cache with updated place info
-        if (fr.placeInfo != null) cache.placeInfo = fr.placeInfo;
+        if (fr.placeInfo != null) {
+            cache.placeInfo = fr.placeInfo;
+        }
         writeCache(cache);
-
-        // Build and save a summary
         String summary = buildSummary(official, stats, target, projStar);
         String path = saveSummary(summary);
         System.out.println("Summary saved: " + path);
+
+        if (official != null && official.reviews > 0 && stats.totalCount < official.reviews) {
+            System.out.println();
+            System.out.println("WARNING:");
+            System.out.println("Google says total reviews: " + official.reviews);
+            System.out.println("Local cache has only: " + stats.totalCount);
+            long missing = official.reviews - stats.totalCount;
+            System.out.println("Google says total reviews: " + official.reviews);
+            System.out.println("Local cache has: " + stats.totalCount);
+            System.out.println("Difference: " + missing);
+            System.out.println("The backfill reached the end of the available SerpAPI pagination.");
+            System.out.println("This usually means Google’s displayed review count includes reviews that are not exposed through the paginated API results.");
+            System.out.println("If QUERY is empty and the run reached an empty page, the local cache is likely as complete as SerpAPI can provide.");
+        }
+
     }
 
     // ---------- History CSV ----------
@@ -103,9 +124,9 @@ public final class GoogleReviewTracker {
     /**
      * Appends new reviews to history.csv (creating the file if needed).
      * Columns: review_id, rating, date, iso_date, iso_date_of_last_edit,
-     *          user_name, user_link, contributor_id, local_guide,
-     *          reviews_count, photos_count, source, link,
-     *          review_text, response_snippet, response_iso_date
+     * user_name, user_link, contributor_id, local_guide,
+     * reviews_count, photos_count, source, link,
+     * review_text, response_snippet, response_iso_date
      */
     private static void appendToHistoryCSV(List<JsonNode> newReviews) {
         if (newReviews == null || newReviews.isEmpty()) {
@@ -150,7 +171,7 @@ public final class GoogleReviewTracker {
                 String userPhotos = safe(user, "photos");
 
                 // ✅ Extract written review (snippet or extracted_snippet)
-                String reviewText = "";
+                String reviewText;
                 if (r.has("extracted_snippet") && r.path("extracted_snippet").has("original")) {
                     reviewText = safe(r.path("extracted_snippet"), "original");
                 } else {
@@ -248,10 +269,10 @@ public final class GoogleReviewTracker {
 
     /**
      * Newest-first incremental fetch:
-     *  - First request: includes sort_by=newestFirst (+ optional query).
-     *  - Then follows next_page_token with num=20.
-     *  - Stops when a known review_id appears (we've caught up).
-     *  - Also returns place_info from first page (official rating/total).
+     * - First request: includes sort_by=newestFirst (+ optional query).
+     * - Then follows next_page_token with num=20.
+     * - Stops when a known review_id appears (we've caught up).
+     * - Also returns place_info from first page (official rating/total).
      */
     private static FetchResult fetchIncrementalNewestFirst(
             String apiKey,
@@ -316,58 +337,78 @@ public final class GoogleReviewTracker {
     ) throws Exception {
         FetchResult result = new FetchResult();
 
-        // ---- Page 1 ----
-        String firstUrl = SERPAPI_ENDPOINT
+        String url = SERPAPI_ENDPOINT
                 + "&place_id=" + enc(placeId)
                 + "&api_key=" + enc(apiKey)
                 + "&output=json"
                 + "&sort_by=newestFirst";
+
         if (query != null && !query.isBlank()) {
-            firstUrl += "&query=" + enc(query);
+            url += "&query=" + enc(query);
         }
 
-        JsonNode first = getJson(firstUrl);
-        result.placeInfo = readPlaceInfo(first);
+        int pages = 0;
 
-        if (first.path("reviews").isArray()) {
-            for (JsonNode r : first.path("reviews")) {
-                result.newReviews.add(r);
-            }
-        }
+        while (!url.isBlank() && pages < MAX_PAGES_PER_RUN) {
+            Thread.sleep(pages == 0 ? 0 : PAGE_DELAY_MS);
 
-        String nextToken = first.path("serpapi_pagination").path("next_page_token").asText(null);
-        int pages = 1;
+            JsonNode page = getJson(url);
 
-        // ---- Keep paging until no next_page_token ----
-        while (nextToken != null && !nextToken.isBlank() && pages < MAX_PAGES_PER_RUN) {
-            Thread.sleep(PAGE_DELAY_MS);
-
-            String pageUrl = SERPAPI_ENDPOINT
-                    + "&place_id=" + enc(placeId)
-                    + "&api_key=" + enc(apiKey)
-                    + "&output=json"
-                    + "&sort_by=newestFirst"
-                    + "&next_page_token=" + enc(nextToken)
-                    + "&num=" + PAGE_SIZE;
-            if (query != null && !query.isBlank()) {
-                pageUrl += "&query=" + enc(query);
+            if (pages == 0) {
+                result.placeInfo = readPlaceInfo(page);
             }
 
-            JsonNode page = getJson(pageUrl);
             JsonNode reviews = page.path("reviews");
-            if (reviews.isArray()) {
-                for (JsonNode r : reviews) {
-                    result.newReviews.add(r);
-                }
+
+            if (!reviews.isArray() || reviews.isEmpty()) {
+                System.out.println("No reviews found on page " + (pages + 1) + ". Stopping.");
+                break;
             }
 
-            nextToken = page.path("serpapi_pagination").path("next_page_token").asText(null);
-            System.out.println("🔍 next_page_token (page " + pages + "): " + nextToken);
+            int addedThisPage = 0;
+
+            for (JsonNode review : reviews) {
+                result.newReviews.add(review);
+                addedThisPage++;
+            }
+
             pages++;
+
+            String nextUrl = page.path("serpapi_pagination").path("next").asText("");
+
+            if (nextUrl == null || nextUrl.isBlank()) {
+                String nextToken = page.path("serpapi_pagination").path("next_page_token").asText("");
+
+                if (nextToken == null || nextToken.isBlank()) {
+                    System.out.println("No next page token after page " + pages + ". Stopping.");
+                    break;
+                }
+
+                nextUrl = SERPAPI_ENDPOINT
+                        + "&place_id=" + enc(placeId)
+                        + "&api_key=" + enc(apiKey)
+                        + "&output=json"
+                        + "&sort_by=newestFirst"
+                        + "&next_page_token=" + enc(nextToken)
+                        + "&num=" + PAGE_SIZE;
+
+                if (query != null && !query.isBlank()) {
+                    nextUrl += "&query=" + enc(query);
+                }
+            } else {
+                nextUrl = ensureApiKeyAndOutput(nextUrl, apiKey);
+            }
+
+            System.out.println("Fetched Google page " + pages
+                    + ". Reviews on page: " + addedThisPage
+                    + ". Total fetched so far: " + result.newReviews.size());
+
+            url = nextUrl;
         }
 
-        System.out.printf("✅ Full backfill fetched %,d review(s) across %d page(s)%n",
+        System.out.printf("Full Google backfill fetched %,d review(s) across %d page(s)%n",
                 result.newReviews.size(), pages);
+
         return result;
     }
 
@@ -568,11 +609,26 @@ public final class GoogleReviewTracker {
     }
 
     private static double parseDouble(String s, double def) {
-        try { return (s == null || s.isBlank()) ? def : Double.parseDouble(s.trim()); }
-        catch (Exception e) { return def; }
+        try {
+            return (s == null || s.isBlank()) ? def : Double.parseDouble(s.trim());
+        } catch (Exception e) {
+            return def;
+        }
     }
 
     private static String enc(String s) {
         return URLEncoder.encode(s, StandardCharsets.UTF_8);
     }
+
+    private static String ensureApiKeyAndOutput(String url, String apiKey) {
+        String updated = url;
+        if (!updated.contains("api_key=")) {
+            updated += updated.contains("?") ? "&api_key=" + enc(apiKey) : "?api_key=" + enc(apiKey);
+        }
+        if (!updated.contains("output=")) {
+            updated += "&output=json";
+        }
+        return updated;
+    }
+
 }
