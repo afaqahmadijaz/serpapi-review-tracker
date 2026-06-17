@@ -7,6 +7,11 @@ out/
 /history/
 /summaries/
 
+# Local review caches (runtime data, not source)
+.cache/
+*_reviews_cache.json
+reviews_cache-*.json
+
 ### Eclipse ###
 .apt_generated
 .classpath
