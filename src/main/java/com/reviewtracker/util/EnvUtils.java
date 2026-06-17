@@ -19,7 +19,7 @@ public final class EnvUtils {
     public static String mustEnv(String key) {
         String value = System.getenv(key);
         if (value == null || value.isBlank()) {
-            throw new IllegalStateException("Missing required env var: " + key);
+            throw new IllegalStateException("Error: " + key + " is not set.\n" + "Set it with: export " + key + "=your_key_here\n" + "See README for all required environment variables.");
         }
         return value.trim();
     }

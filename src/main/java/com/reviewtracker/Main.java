@@ -41,17 +41,22 @@ public final class Main {
             printUsage();
             return;
         }
+        try{
 
-        AppConfig config = AppConfig.fromEnvironment();
+            AppConfig config = AppConfig.fromEnvironment();
 
-        switch (command) {
-            case "google" -> createGoogleRunner().run(config);
-            case "yelp" -> createYelpRunner().run(config);
-            default -> {
-                System.err.println("Unknown command: " + command);
-                printUsage();
-                System.exit(1);
+            switch (command) {
+                case "google" -> createGoogleRunner().run(config);
+                case "yelp" -> createYelpRunner().run(config);
+                default -> {
+                    System.err.println("Unknown command: " + command);
+                    printUsage();
+                    System.exit(1);
+                }
             }
+        }catch(IllegalStateException e){
+            System.err.println(e.getMessage());
+            System.exit(1);
         }
     }
 
