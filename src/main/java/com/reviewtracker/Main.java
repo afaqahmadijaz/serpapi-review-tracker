@@ -42,7 +42,17 @@ public final class Main {
             return;
         }
 
-        AppConfig config = AppConfig.fromEnvironment();
+
+
+        AppConfig config = null; // Değişkeni dışarıda tanımlıyoruz ki alt satırlardan da erişilebilsin
+        
+        try {
+            config = AppConfig.fromEnvironment(); // Değeri içeride atıyoruz
+        } catch (Exception e) {
+            System.err.println("Error: Required environment variables are missing.");
+            System.err.println("Please ensure SERPAPI_API_KEY and SERPAPI_PLACE_ID are set.");
+            System.exit(1); // Programı hata durumuyla sonlandırıyoruz
+        }
 
         switch (command) {
             case "google" -> createGoogleRunner().run(config);
