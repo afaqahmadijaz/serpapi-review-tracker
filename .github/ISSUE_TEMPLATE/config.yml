@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Ask a question
+    url: https://github.com/afaqahmadijaz/serpapi-review-tracker/discussions/categories/q-a
+    about: Use Discussions for questions and ideas before opening an issue
+  - name: Security issue
+    url: https://github.com/afaqahmadijaz/serpapi-review-tracker/security/advisories/new
+    about: Report a vulnerability privately (do not open a public issue)
