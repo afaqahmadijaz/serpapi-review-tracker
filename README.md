@@ -187,6 +187,13 @@ mvn exec:java -Dexec.args="google"
 This tool is provided as-is. You are responsible for complying with [SerpAPI's terms](https://serpapi.com/terms), Google and Yelp platform policies, and applicable privacy laws when fetching, storing, or using review data.
 
 
+## Contributing
+
+Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+For security issues, see [SECURITY.md](SECURITY.md).
+
+
 ## License
 
 [MIT](https://choosealicense.com/licenses/mit/)
