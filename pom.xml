@@ -9,6 +9,8 @@
     <artifactId>serpapi-review-tracker</artifactId>
     <version>1.0.0</version>
     <name>SerpAPI Review Tracker</name>
+    <description>Java CLI to fetch, cache, and analyze Google Maps and Yelp reviews via SerpAPI. Supports incremental sync, CSV export, and rating projections.</description>
+    <url>https://github.com/afaqahmadijaz/serpapi-review-tracker</url>
 
     <properties>
         <maven.compiler.source>17</maven.compiler.source>

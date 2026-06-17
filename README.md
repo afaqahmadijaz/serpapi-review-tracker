@@ -107,6 +107,20 @@ To run this project, add the following environment variables to your `.env` file
 | `YELP_RATING` | No | — | Rating filter, e.g. `5` or `5,4,3` |
 
 
+## Prerequisites
+
+- **Java 17+** — [Download](https://adoptium.net/)
+- **Maven 3.8+** — [Download](https://maven.apache.org/download.cgi)
+- **SerpAPI account** — [Sign up](https://serpapi.com/) (free tier available)
+
+Verify your setup:
+
+```bash
+java -version   # should print 17 or higher
+mvn -version    # should print 3.8 or higher
+```
+
+
 ## Run Locally
 
 Clone the project

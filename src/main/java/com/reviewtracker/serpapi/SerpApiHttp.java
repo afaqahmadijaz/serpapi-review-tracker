@@ -48,7 +48,7 @@ public final class SerpApiHttp {
             );
 
             if (response.statusCode() != 200) {
-                throw new ApiException("HTTP " + response.statusCode() + " for URL: " + url + "\n" + response.body());
+                throw new ApiException("HTTP " + response.statusCode() + " for URL: " + redact(url) + "\n" + response.body());
             }
 
             JsonNode root = objectMapper.readTree(response.body());
@@ -61,9 +61,9 @@ public final class SerpApiHttp {
             return root;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new ApiException("SerpAPI request interrupted for URL: " + url, e);
+            throw new ApiException("SerpAPI request interrupted for URL: " + redact(url), e);
         } catch (IOException e) {
-            throw new ApiException("SerpAPI request failed for URL: " + url, e);
+            throw new ApiException("SerpAPI request failed for URL: " + redact(url), e);
         }
     }
 
@@ -91,5 +91,9 @@ public final class SerpApiHttp {
 
     public ObjectMapper objectMapper() {
         return objectMapper;
+    }
+
+    private static String redact(String url) {
+        return url.replaceAll("api_key=[^&]+", "api_key=REDACTED");
     }
 }

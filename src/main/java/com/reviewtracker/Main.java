@@ -35,8 +35,14 @@ public final class Main {
             System.exit(1);
         }
 
-        AppConfig config = AppConfig.fromEnvironment();
         String command = args[0].toLowerCase();
+
+        if (command.equals("--help") || command.equals("-h")) {
+            printUsage();
+            return;
+        }
+
+        AppConfig config = AppConfig.fromEnvironment();
 
         switch (command) {
             case "google" -> createGoogleRunner().run(config);
