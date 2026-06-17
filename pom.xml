@@ -5,7 +5,7 @@
                              https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>com.kababji</groupId>
+    <groupId>com.reviewtracker</groupId>
     <artifactId>serpapi-review-tracker</artifactId>
     <version>1.0.0</version>
     <name>SerpAPI Review Tracker</name>
@@ -48,7 +48,7 @@
                 <artifactId>exec-maven-plugin</artifactId>
                 <version>3.5.0</version>
                 <configuration>
-                    <mainClass>com.kababji.Main</mainClass>
+                    <mainClass>com.reviewtracker.Main</mainClass>
                 </configuration>
             </plugin>
         </plugins>
