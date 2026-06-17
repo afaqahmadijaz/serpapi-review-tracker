@@ -62,14 +62,14 @@ public record AppConfig(
     /** Validates Google-specific required fields before a Google run. */
     public void requireGoogle() {
         if (googlePlaceId.isBlank()) {
-            throw new IllegalStateException("Missing required env var: SERPAPI_PLACE_ID");
+            throw new IllegalStateException("Error: SERPAPI_PLACE_ID is not set.\n" + "Set it with: export SERPAPI_PLACE_ID=your_place_id_here\n" + "See README for all required environment variables.");
         }
     }
 
     /** Validates Yelp-specific required fields before a Yelp run. */
     public void requireYelp() {
         if (yelpPlaceId.isBlank()) {
-            throw new IllegalStateException("Missing required env var: SERPAPI_YELP_PLACE_ID");
+            throw new IllegalStateException("Error: SERPAPI_YELP_PLACE_ID is not set.\n" + "Set it with: export SERPAPI_YELP_PLACE_ID=your_place_id_here\n" + "See README for all required environment variables.");
         }
     }
 }
