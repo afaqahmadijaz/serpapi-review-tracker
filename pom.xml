@@ -6,9 +6,9 @@
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>com.kababji</groupId>
-    <artifactId>google-reviews-analyzer</artifactId>
+    <artifactId>serpapi-review-tracker</artifactId>
     <version>1.0.0</version>
-    <name>Google Reviews Analyzer</name>
+    <name>SerpAPI Review Tracker</name>
 
     <properties>
         <maven.compiler.source>17</maven.compiler.source>

@@ -72,7 +72,7 @@ public final class Main {
     }
 
     private static void printUsage() {
-        System.out.println("Google Reviews Analyzer");
+        System.out.println("SerpAPI Review Tracker");
         System.out.println();
         System.out.println("Usage:");
         System.out.println("  mvn exec:java -Dexec.args=\"google\"   Fetch Google Maps reviews");
