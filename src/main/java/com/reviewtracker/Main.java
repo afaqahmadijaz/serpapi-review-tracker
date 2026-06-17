@@ -42,6 +42,12 @@ public final class Main {
             return;
         }
 
+        
+        if (command.equals("--version") || command.equals("-v")) {
+            System.out.println("SerpAPI Review Tracker v1.0.0"); 
+            return; 
+        }
+
         AppConfig config = AppConfig.fromEnvironment();
 
         switch (command) {
